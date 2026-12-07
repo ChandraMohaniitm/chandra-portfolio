@@ -1,0 +1,5 @@
+import {NextResponse} from 'next/server';
+import {put} from '@vercel/blob';
+import {isAdmin} from '@/lib/auth';
+export const runtime='nodejs';
+export async function POST(req:Request){if(!await isAdmin())return NextResponse.json({error:'Unauthorized'},{status:401});try{if(!process.env.BLOB_READ_WRITE_TOKEN)throw Error('BLOB_READ_WRITE_TOKEN not configured');const form=await req.formData();const file=form.get('file');if(!(file instanceof File))throw Error('File missing');if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type))throw Error('Only JPG, PNG, WebP or GIF allowed');if(file.size>4*1024*1024)throw Error('Max image size is 4 MB');const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'} as Record<string,string>)[file.type];const blob=await put(`project-thumbnails/${crypto.randomUUID()}.${ext}`,file,{access:'public',addRandomSuffix:false});return NextResponse.json({url:blob.url})}catch(e){return NextResponse.json({error:e instanceof Error?e.message:'Upload failed'},{status:400})}}
